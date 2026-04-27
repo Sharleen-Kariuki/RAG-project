@@ -1,0 +1,16 @@
+langchain
+langchain-core
+langchain-community
+pypdf
+pymupdf
+sentence-transformers
+faiss-cpu
+chromadb
+python-dotenv
+typesense
+langchain_openai
+langgraph
+google-generativeai
+fastapi
+uvicorn
+docx2txt
