@@ -1,7 +1,8 @@
 /* eslint-disable no-unused-vars */
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, Mail, Lock, User } from 'lucide-react';
+import axios from 'axios';
+import { Eye, EyeOff, Mail, Lock, User, ArrowLeft } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 const SignupPage = () => {
@@ -66,11 +67,21 @@ const SignupPage = () => {
       if (error) {
         setError(error.message);
       } else {
+        // Trigger welcome email
+        try {
+          await axios.post("http://127.0.0.1:8000/api/send-welcome-email", {
+            email: formData.email,
+            first_name: formData.firstName
+          });
+        } catch (emailErr) {
+          console.error("Failed to send welcome email:", emailErr);
+        }
+
         if (formData.email === 'sharleentester@gmail.com') {
           // If the hardcoded admin signs up, route directly to the admin dashboard
           navigate('/admin');
         } else {
-          setSuccess('Account created successfully! Please check your email for verification.');
+          setSuccess('Account created successfully! An introductory email has been sent to your address.');
           // Optionally redirect after successful signup
           setTimeout(() => {
             navigate('/login');
@@ -106,16 +117,39 @@ const SignupPage = () => {
     }
   };
 
+  const handleBack = () => {
+    navigate('/');
+  };
+
   const inputStyle = {
     background: 'rgba(255, 255, 255, 0.9)',
     border: '1px solid rgba(255, 255, 255, 0.3)',
     borderRadius: '0.75rem',
-    backdropFilter: 'blur(5px)'
+    backdropFilter: 'blur(5px)',
+    fontSize: '1.1rem' // Added larger font size
   };
 
   return (
     <div className="min-vh-100 d-flex align-items-center justify-content-center py-4" 
          style={{background: 'linear-gradient(135deg, #f97316 0%, #dc2626 100%)'}}>
+      
+      {/* Back Button */}
+      <button
+        onClick={handleBack}
+        className="btn position-fixed top-0 start-0 m-4 text-white"
+        style={{
+          background: 'rgba(255, 255, 255, 0.2)',
+          border: '1px solid rgba(255, 255, 255, 0.3)',
+          borderRadius: '50%',
+          width: '50px',
+          height: '50px',
+          backdropFilter: 'blur(10px)',
+          zIndex: 1000
+        }}
+      >
+        <ArrowLeft size={20} />
+      </button>
+
       <div className="container">
         <div className="row justify-content-center">
           <div className="col-lg-10 col-xl-8">
@@ -152,20 +186,7 @@ const SignupPage = () => {
                       <p className="mb-4 opacity-75">
                         Connect with thousands of users and unlock amazing features that will transform your experience.
                       </p>
-                      <div className="d-flex justify-content-center gap-3">
-                        <div className="text-center">
-                          <div className="fw-bold fs-4">10K+</div>
-                          <div className="small opacity-75">Active Users</div>
-                        </div>
-                        <div className="text-center">
-                          <div className="fw-bold fs-4">50+</div>
-                          <div className="small opacity-75">Features</div>
-                        </div>
-                        <div className="text-center">
-                          <div className="fw-bold fs-4">24/7</div>
-                          <div className="small opacity-75">Support</div>
-                        </div>
-                      </div>
+                     
                     </div>
                   </div>
                 </div>
@@ -196,8 +217,8 @@ const SignupPage = () => {
                     {/* Form */}
                     <form onSubmit={handleSubmit}>
                       {/* Name Fields */}
-                      <div className="row mb-3">
-                        <div className="col-6">
+                   
+                        <div className="mb-3">
                           <label htmlFor="firstName" className="form-label fw-medium text-white small">
                             First Name
                           </label>
@@ -221,11 +242,11 @@ const SignupPage = () => {
                               onChange={handleInputChange}
                               className="form-control"
                               placeholder="First name"
-                              style={{...inputStyle, paddingLeft: '2.5rem', padding: '0.6rem 2.5rem 0.6rem 2.5rem'}}
+                              style={{...inputStyle, paddingLeft: '2.8rem', padding: '0.9rem 2.8rem'}}
                             />
                           </div>
                         </div>
-                        <div className="col-6">
+                        <div className="mb-3">
                           <label htmlFor="lastName" className="form-label fw-medium text-white small">
                             Last Name
                           </label>
@@ -249,11 +270,11 @@ const SignupPage = () => {
                               onChange={handleInputChange}
                               className="form-control"
                               placeholder="Last name"
-                              style={{...inputStyle, paddingLeft: '2.5rem', padding: '0.6rem 2.5rem 0.6rem 2.5rem'}}
+                              style={{...inputStyle, paddingLeft: '2.8rem', padding: '0.9rem 2.8rem'}}
                             />
                           </div>
                         </div>
-                      </div>
+              
 
                       {/* Email Field */}
                       <div className="mb-3">
@@ -280,7 +301,7 @@ const SignupPage = () => {
                             onChange={handleInputChange}
                             className="form-control"
                             placeholder="Enter your email"
-                            style={{...inputStyle, paddingLeft: '2.5rem', padding: '0.6rem 2.5rem 0.6rem 2.5rem'}}
+                            style={{...inputStyle, paddingLeft: '2.8rem', padding: '0.9rem 2.8rem'}}
                           />
                         </div>
                       </div>
@@ -310,7 +331,7 @@ const SignupPage = () => {
                             onChange={handleInputChange}
                             className="form-control"
                             placeholder="Create password"
-                            style={{...inputStyle, paddingLeft: '2.5rem', paddingRight: '2.5rem', padding: '0.6rem 2.5rem'}}
+                            style={{...inputStyle, paddingLeft: '2.8rem', paddingRight: '2.8rem', padding: '0.9rem 2.8rem'}}
                           />
                           <button
                             type="button"
@@ -324,7 +345,7 @@ const SignupPage = () => {
                               zIndex: 10
                             }}
                           >
-                            {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                            {showPassword ? <Eye size={18} /> : <EyeOff size={18} />}
                           </button>
                         </div>
                       </div>
@@ -354,7 +375,7 @@ const SignupPage = () => {
                             onChange={handleInputChange}
                             className="form-control"
                             placeholder="Confirm password"
-                            style={{...inputStyle, paddingLeft: '2.5rem', paddingRight: '2.5rem', padding: '0.6rem 2.5rem'}}
+                            style={{...inputStyle, paddingLeft: '2.8rem', paddingRight: '2.8rem', padding: '0.9rem 2.8rem'}}
                           />
                           <button
                             type="button"
@@ -368,33 +389,30 @@ const SignupPage = () => {
                               zIndex: 10
                             }}
                           >
-                            {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                            {showConfirmPassword ? <Eye size={18} /> : <EyeOff size={18} />}
                           </button>
                         </div>
                       </div>
 
                       {/* Terms and Conditions */}
-                      <div className="form-check mb-3">
+                      <div className="d-flex align-items-center mb-3">
                         <input
-                          className="form-check-input"
                           type="checkbox"
                           id="acceptTerms"
                           checked={acceptTerms}
                           onChange={(e) => setAcceptTerms(e.target.checked)}
                           required
+                          className="me-2"
                           style={{
-                            background: 'rgba(255, 255, 255, 0.9)',
-                            border: '1px solid rgba(255, 255, 255, 0.3)'
+                            width: '1rem',
+                            height: '1rem',
+                            cursor: 'pointer'
                           }}
                         />
-                        <label className="form-check-label text-white small" htmlFor="acceptTerms">
+                        <label className="text-white small m-0" htmlFor="acceptTerms" style={{ cursor: 'pointer' }}>
                           I agree to the{' '}
-                          <Link to="/terms" className="text-decoration-none text-white fw-bold">
-                            Terms
-                          </Link>{' '}
-                          and{' '}
-                          <Link to="/privacy" className="text-decoration-none text-white fw-bold">
-                            Privacy Policy
+                          <Link to="/terms" className="text-decoration-none text-white fw-bold" target="_blank" rel="noopener noreferrer">
+                            Terms & Privacy Policy
                           </Link>
                         </label>
                       </div>
@@ -422,54 +440,7 @@ const SignupPage = () => {
                         )}
                       </button>
 
-                      {/* Divider */}
-                      <div className="position-relative mb-3">
-                        <hr style={{borderColor: 'rgba(255, 255, 255, 0.3)'}} />
-                        <span className="position-absolute top-50 start-50 translate-middle px-3 text-white-50 small"
-                              style={{
-                                background: 'rgba(255, 255, 255, 0.25)',
-                                borderRadius: '1rem',
-                                backdropFilter: 'blur(5px)'
-                              }}>
-                          Or sign up with
-                        </span>
-                      </div>
 
-                      {/* Social Login */}
-                      <div className="row g-2 mb-3">
-                        <div className="col-6">
-                          <button
-                            type="button"
-                            onClick={handleGoogleSignup}
-                            className="btn w-100 text-white fw-medium small"
-                            style={{
-                              background: 'rgba(255, 255, 255, 0.2)',
-                              border: '1px solid rgba(255, 255, 255, 0.3)',
-                              borderRadius: '0.5rem',
-                              backdropFilter: 'blur(5px)',
-                              padding: '0.5rem'
-                            }}
-                          >
-                            Google
-                          </button>
-                        </div>
-                        <div className="col-6">
-                          <button
-                            type="button"
-                            onClick={handleGithubSignup}
-                            className="btn w-100 text-white fw-medium small"
-                            style={{
-                              background: 'rgba(255, 255, 255, 0.2)',
-                              border: '1px solid rgba(255, 255, 255, 0.3)',
-                              borderRadius: '0.5rem',
-                              backdropFilter: 'blur(5px)',
-                              padding: '0.5rem'
-                            }}
-                          >
-                            GitHub
-                          </button>
-                        </div>
-                      </div>
                     </form>
 
                     {/* Sign In Link */}

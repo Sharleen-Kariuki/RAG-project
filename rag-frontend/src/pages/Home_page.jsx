@@ -277,13 +277,13 @@ export default function Home() {
 
                 
 
-        {/* Why Choose Culture AI Section */}
+        {/* Why Choose Capsule Section */}
         <div id="why-us"className="py-5" style={{ background: 'rgba(0,0,0,0.8)' }}>
           <div className="container">
             <div className="row justify-content-center text-center mb-5">
               <div className="col-lg-8">
                 <h2 className="display-4 fw-bold text-white mb-4">
-                  Why Choose Culture AI?
+                  Why Choose Capsule?
                 </h2>
                 <p className="lead text-white opacity-75 fs-5">
                   Your intelligent companion for exploring Kenya's rich cultural tapestry.
@@ -417,7 +417,7 @@ export default function Home() {
                     Important Notice
                   </h2>
                   <p className="fs-5 text-white text-center mb-5" style={{ opacity: '0.9' }}>
-                    Please read before using Culture AI
+                    Please read before using Capsule
                   </p>
                   
                   <div className="row g-4">
@@ -432,7 +432,7 @@ export default function Home() {
                       >
                         <h5 className="fw-bold text-white mb-3" style={{ text: '#f97316' }}>AI Limitations</h5>
                         <p className="text-white mb-0" style={{ opacity: '0.85' }}>
-                          Culture AI uses artificial intelligence to provide information about Kenyan cultures. 
+                          Capsule uses artificial intelligence to provide information about Kenyan cultures. 
                           While we strive for accuracy, AI responses may contain errors or biases.
                         </p>
                       </div>
@@ -504,7 +504,7 @@ export default function Home() {
         >
           <div className="container">
             <p className="text-white mb-0" style={{ opacity: '0.8' }}>
-              © 2026 Culture AI. Preserving Kenya's heritage for future generations.
+              © 2026 Capsule. Preserving Kenya's heritage for future generations.
             </p>
           </div>
         </footer>

@@ -7,7 +7,7 @@ from src.data_loader import load_all_documents
 
 class EmbeddingPipeline:
     # customization of the chunking strategy. The default chunk size of 1000 characters with 200-character overlap is more aggressive than typical settings, creating smaller, more focused chunks with greater redundancy.Improving retreieval precision.
-    def __init__(self, model_name: str = "all-MiniLM-L6-v2", chunk_size: int = 1000, chunk_overlap: int = 200):
+    def __init__(self, model_name: str = "paraphrase-multilingual-mpnet-base-v2", chunk_size: int = 1000, chunk_overlap: int = 200):
         self.chunk_size = chunk_size
         self.chunk_overlap = chunk_overlap
         self.model = SentenceTransformer(model_name)

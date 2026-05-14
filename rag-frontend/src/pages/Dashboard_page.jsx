@@ -21,6 +21,9 @@ const DashboardPage = () => {
   const [newTag, setNewTag] = useState('');
   const [newContent, setNewContent] = useState('');
   const [newComment, setNewComment] = useState('');
+  const [activeFilter, setActiveFilter] = useState('All');
+
+  const CATEGORIES = ['All', 'Marriage', 'Intiation', 'Greetings', 'Naming', 'Creation Story'];
 
   const displayName = user?.user_metadata?.first_name 
     || user?.email?.split('@')[0] 
@@ -130,7 +133,7 @@ const DashboardPage = () => {
       <div className="container px-4">
         <Link className="navbar-brand text-white fw-bold d-flex align-items-center" to="/" onClick={() => setView('dashboard')}>
           <Globe className="me-2" size={24} color="#f97316" />
-          Culture AI
+          Capsule
         </Link>
         <div className="d-flex align-items-center ms-auto gap-3">
           <div 
@@ -173,7 +176,7 @@ const DashboardPage = () => {
             <div className="col-lg-8" style={{ zIndex: 2 }}>
               <h1 className="display-4 fw-bold mb-3 text-white" style={{ textShadow: '0 2px 5px rgba(0,0,0,0.5)' }}>Jambo, {displayName}! 👋</h1>
               <p className="lead mb-4 text-white opacity-75" style={{ textShadow: '0 1px 3px rgba(0,0,0,0.5)' }}>
-                Welcome to your personalized Culture AI dashboard. Connect with the roots of Kenyan heritage, join community discussions, or consult our AI about deep historical facts.
+                Welcome to your personalized Capsule dashboard. Connect with the roots of Kenyan heritage, join community discussions, or consult our AI about deep historical facts.
               </p>
               <div className="d-flex gap-3">
                 <Link to="/chat" className="btn btn-lg rounded-pill px-4 text-white fw-bold shadow-sm" style={{ background: 'linear-gradient(135deg, #f97316 0%, #dc2626 100%)', border: 'none' }}>
@@ -217,7 +220,27 @@ const DashboardPage = () => {
 
         {/* Dynamic Trending Section */}
         <div id="topics-section">
-          <h4 className="fw-bold text-white mb-4" style={{ textShadow: '0 2px 4px rgba(0,0,0,0.5)' }}>Community Discussions</h4>
+          <div className="d-flex justify-content-between align-items-end mb-4">
+            <div>
+              <h4 className="fw-bold text-white mb-1" style={{ textShadow: '0 2px 4px rgba(0,0,0,0.5)' }}>Community Discussions</h4>
+              <p className="text-white-50 small mb-0">Join conversations across different cultural topics</p>
+            </div>
+            
+            {/* Category Filter */}
+            <div className="d-flex gap-2 flex-wrap">
+              {CATEGORIES.map(cat => (
+                <button
+                  key={cat}
+                  onClick={() => setActiveFilter(cat)}
+                  className={`btn btn-sm rounded-pill px-3 transition-all ${activeFilter === cat ? 'btn-warning fw-bold shadow' : 'btn-outline-light border-opacity-25'}`}
+                  style={{ fontSize: '0.8rem' }}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div className="list-group list-group-flush rounded-4 shadow-lg border-0" style={{ background: 'transparent' }}>
             {loading && posts.length === 0 ? (
               <div className="text-center p-5 text-white-50">Loading discussions...</div>
@@ -229,7 +252,9 @@ const DashboardPage = () => {
                 <button className="btn btn-warning rounded-pill mt-2" onClick={() => setView('write')}>Write First Post</button>
               </div>
             ) : (
-              posts.map(post => (
+              posts
+                .filter(post => activeFilter === 'All' || (post.tribe_tag || '').toLowerCase() === activeFilter.toLowerCase())
+                .map(post => (
                 <div key={post.id} onClick={() => openPost(post)} className="list-group-item p-4 mb-2 rounded-4 text-decoration-none" style={{ cursor: 'pointer', background: 'rgba(255, 255, 255, 0.1)', backdropFilter: 'blur(10px)', border: '1px solid rgba(255, 255, 255, 0.15)', transition: 'background 0.2s' }} onMouseOver={(e) => e.currentTarget.style.background = 'rgba(255, 255, 255, 0.15)'} onMouseOut={(e) => e.currentTarget.style.background = 'rgba(255, 255, 255, 0.1)'}>
                   <div className="d-flex justify-content-between align-items-center">
                     <div>
@@ -241,6 +266,14 @@ const DashboardPage = () => {
                   </div>
                 </div>
               ))
+            )}
+            
+            {activeFilter !== 'All' && posts.filter(post => (post.tribe_tag || '').toLowerCase() === activeFilter.toLowerCase()).length === 0 && !loading && (
+              <div className="text-center p-5 text-white-50 shadow-sm rounded-4" style={{ background: 'rgba(255, 255, 255, 0.05)', backdropFilter: 'blur(10px)' }}>
+                <MessageSquare size={40} className="mb-3 opacity-50" />
+                <h6>No discussions in {activeFilter} yet.</h6>
+                <button className="btn btn-sm btn-outline-warning rounded-pill mt-2" onClick={() => setView('write')}>Start One</button>
+              </div>
             )}
           </div>
         </div>
@@ -267,7 +300,17 @@ const DashboardPage = () => {
               </div>
               <div className="col-md-6 mt-4 mt-md-0">
                  <label className="form-label text-white-50 fw-bold small">TRIBE / CATEGORY TAG</label>
-                 <input type="text" className="form-control bg-dark text-white border-secondary rounded-3 p-3" placeholder="e.g. Mijikenda, Kamba, Folklore..." value={newTag} onChange={e => setNewTag(e.target.value)} />
+                 <select 
+                    className="form-select bg-dark text-white border-secondary rounded-3 p-3 shadow-none" 
+                    value={newTag} 
+                    onChange={e => setNewTag(e.target.value)}
+                    required
+                 >
+                    <option value="" disabled>Select a category...</option>
+                    {CATEGORIES.filter(c => c !== 'All').map(cat => (
+                      <option key={cat} value={cat}>{cat}</option>
+                    ))}
+                 </select>
               </div>
             </div>
             

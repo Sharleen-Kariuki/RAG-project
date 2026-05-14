@@ -12,19 +12,39 @@ export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
 
+  const getProfile = async (userId, userEmail) => {
+    try {
+      const { data, error } = await supabase
+        .from('user_profiles')
+        .select('*')
+        .eq('id', userId)
+        .single();
+      
+      const profile = error ? {} : data;
+
+      // Emergency Fallback: If the role is missing or 'user', but the email matches the primary admin, force 'admin'
+      const emailToCheck = userEmail || profile.email;
+      if ((!profile.role || profile.role === 'user') && emailToCheck === 'sharleentester@gmail.com') {
+        return { ...profile, role: 'admin' };
+      }
+
+      return profile;
+    } catch (err) {
+      return { role: userEmail === 'sharleentester@gmail.com' ? 'admin' : 'user' };
+    }
+  };
+
   useEffect(() => {
     // Get initial session
     const getSession = async () => {
-      const fakeAdmin = localStorage.getItem('fake_admin');
-      if (fakeAdmin) {
-        setUser(JSON.parse(fakeAdmin));
-        setLoading(false);
-        return;
-      }
-
       const { data: { session } } = await supabase.auth.getSession()
-      setUser(session?.user ?? null)
-      setLoading(false)
+      if (session?.user) {
+        const profile = await getProfile(session.user.id, session.user.email);
+        setUser({ ...session.user, ...profile });
+      } else {
+        setUser(null);
+      }
+      setLoading(false);
     }
 
     getSession()
@@ -32,7 +52,12 @@ export const AuthProvider = ({ children }) => {
     // Listen for auth changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
-        setUser(session?.user ?? null)
+        if (session?.user) {
+          const profile = await getProfile(session.user.id, session.user.email);
+          setUser({ ...session.user, ...profile });
+        } else {
+          setUser(null);
+        }
         setLoading(false)
       }
     )
@@ -42,44 +67,42 @@ export const AuthProvider = ({ children }) => {
 
   // Sign up function
   const signUp = async (email, password, userData) => {
-    // Intercept hardcoded admin
-    if (email === 'sharleentester@gmail.com' && password === 'password') {
-      const fakeAdmin = { id: 'admin-123', email: 'sharleentester@gmail.com', role: 'admin', user_metadata: userData };
-      localStorage.setItem('fake_admin', JSON.stringify(fakeAdmin));
-      setUser(fakeAdmin);
-      return { data: { user: fakeAdmin }, error: null };
-    }
 
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: {
-        data: userData
+        data: userData,
+        emailRedirectTo: `${window.location.origin}/onboarding`
       }
     })
+    
+    if (data?.user && !error) {
+      const profile = await getProfile(data.user.id, data.user.email);
+      return { data: { ...data, user: { ...data.user, ...profile } }, error };
+    }
+    
     return { data, error }
   }
 
   // Sign in function
   const signIn = async (email, password) => {
-    // Intercept hardcoded admin
-    if (email === 'sharleentester@gmail.com' && password === 'password') {
-      const fakeAdmin = { id: 'admin-123', email: 'sharleentester@gmail.com', role: 'admin' };
-      localStorage.setItem('fake_admin', JSON.stringify(fakeAdmin));
-      setUser(fakeAdmin);
-      return { data: { user: fakeAdmin }, error: null };
-    }
 
     const { data, error } = await supabase.auth.signInWithPassword({
       email,
       password
     })
+    
+    if (data?.user && !error) {
+      const profile = await getProfile(data.user.id, data.user.email);
+      return { data: { ...data, user: { ...data.user, ...profile } }, error };
+    }
+    
     return { data, error }
   }
 
   // Sign out function
   const signOut = async () => {
-    localStorage.removeItem('fake_admin');
     const { error } = await supabase.auth.signOut()
     if (!error) {
        setUser(null);
@@ -109,13 +132,31 @@ export const AuthProvider = ({ children }) => {
     return { data, error }
   }
 
+  // Reset password function
+  const resetPassword = async (email) => {
+    const { data, error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/update-password`,
+    })
+    return { data, error }
+  }
+
+  // Update password function
+  const updatePassword = async (newPassword) => {
+    const { data, error } = await supabase.auth.updateUser({
+      password: newPassword
+    })
+    return { data, error }
+  }
+
   const value = {
     user,
     signUp,
     signIn,
     signOut,
     signInWithGoogle,
-    signInWithGithub
+    signInWithGithub,
+    resetPassword,
+    updatePassword
   }
 
   return (

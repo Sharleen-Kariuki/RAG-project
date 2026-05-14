@@ -1,73 +1,85 @@
-# Alternative Database Structure & Design
+# Capsule: Database Structure & Design
 
-This document outlines an alternative database schema designed using a document-oriented approach (NoSQL, like MongoDB) or a flexible relational model (like PostgreSQL with JSONB). The structure is optimized for the Retrieval-Augmented Generation (RAG) platform, focusing on user management, cultural content storage, and query interactions.
+This document outlines the schema design utilizing a hybrid data approach. The current production configuration for the Retrieval-Augmented Generation (RAG) platform relies on standard relational arrays via Supabase (PostgreSQL) combined with highly structured NoSQL-style JSON flat-files indexed into AI Vector models.
 
-## Collections / Tables
+## Collections / Collections
 
-### 1. `users`
-Stores all information related to the platform's users (e.g., standard users, administrators).
+### 1. `users` (Relational SQL)
+Manages the application's authenticated identity ledger, routing, and access control. 
+- **id**: `UUID` (Primary Key) 
+- **email**: `String` - User's email address (Unique identifier for authentication).
+- **password_hash**: `String` - Hashed secure credentials.
+- **first_name**: `String` - Physical ident (derived during signup).
+- **last_name**: `String` - Physical ident (derived during signup).
+- **created_at**: `DateTime` - Registration timestamp.
 
-- **user_id**: `String` / `UUID` (Primary Key)
-- **name**: `String` - Full name of the user.
-- **email**: `String` - User's email address (Unique).
-- **password_hash**: `String` - Hashed password for authentication.
-- **role**: `String` - Role for access control (e.g., `user`, `admin`).
+### 2. `chats` (Relational SQL with JSONB support)
+Records real-time conversations occurring between humans and the Generative AI so users can restore contexts.
+- **id**: `UUID` (Primary Key)
+- **user_id**: `UUID` (Foreign Key -> `users.id`)
+- **title**: `String` - Auto-generated context description.
+- **messages**: `JSONB Array` - Contains sequential nested arrays detailing `sender` ("user" or "bot") and `text`.
+- **created_at**: `DateTime`
 
-### 2. `cultural_content`
-Stores the knowledge base of cultural artifacts, stories, and information that the RAG model will use to answer queries.
+### 3. `cultural_content` (NoSQL / Flat File -> knowledge.json)
+The persistent core of the RAG platform. Stores the cultural knowledge artifacts before they are shredded and mapped into the FAISS memory vectors.
+- **id**: `String` / `UUID` (Primary Key)
+- **tribe**: `String` - High-level cultural group classification (e.g., "Kikuyu", "Maasai").
+- **category**: `String` - Content taxonomy sorting (e.g., "mythology", "history").
+- **content**: `Text` - The deep, factual paragraph block the AI uses as its context matrix.
 
-- **content_id**: `String` / `UUID` (Primary Key)
-- **category**: `String` - Topic or category (e.g., `mythology`, `history`, `art`).
-- **title**: `String` - Title of the content.
-- **description**: `Text` - Detailed information, article, or story.
-- **media_links**: `Array of Strings` - URLs to images, audio, or video related to the content.
-- **source**: `String` - Origin of the information or citation.
+### 4. `reports` (NoSQL / Flat File -> reports.json)
+Holds flagged AI generated messages actively waiting for an Administrator review protocol.
+- **id**: `String` / `UUID` (Primary Key)
+- **user_id**: `String` / `UUID` - Identifier of the user reporting it (or "guest").
+- **reason**: `String` - Broad severity class ("inaccurate", "offensive", "inappropriate").
+- **details**: `Text` - Written contextual complaints from the user.
+- **message**: `Text` - A snapshot copy of the exact AI output being reported.
+- **status**: `String` - Either "pending" or "resolved".
+- **created_at**: `DateTime` 
 
-### 3. `chat_logs`
-Records the interactions between the users and the RAG system to maintain conversation history and analyze system performance.
-
-- **log_id**: `String` / `UUID` (Primary Key)
-- **user_id**: `String` / `UUID` (Foreign Key -> `users.user_id`)
-- **query**: `Text` - The question or prompt submitted by the user.
-- **response**: `Text` - The generated answer provided by the system.
-- **referenced_content_ids**: `Array of Strings` (Foreign Keys -> `cultural_content.content_id`) - The cultural content items retrieved to answer the query.
-- **timestamp**: `DateTime` - When the interaction occurred.
+---
 
 ## Entity-Relationship Diagram
 
-Below is a visualization of how the components relate to one another:
-
-- **Users** submit multiple queries, generating **Chat Logs** (1-to-many).
-- **Chat Logs** reference one or multiple pieces of **Cultural Content** (many-to-many).
+Below is a detailed visualization mapping the distinct environments: The SQL Domain handles sequential history and identity matrices, while the backend File System handles cultural data streams.
 
 ```mermaid
 erDiagram
-    USERS ||--o{ CHAT_LOGS : "submits"
-    CHAT_LOGS }o--o{ CULTURAL_CONTENT : "references"
+    USERS ||--o{ CHATS : "initiates"
+    USERS ||--o{ REPORTS : "submits"
+    CHATS }o--o{ CULTURAL_CONTENT : "references (via AI RAG mapping)"
     
     USERS {
-        string user_id PK
-        string name
+        uuid id PK
         string email
-        string password_hash
-        string role
+        string first_name
+        string last_name
+        datetime created_at
     }
     
-    CULTURAL_CONTENT {
-        string content_id PK
-        string category
+    CHATS {
+        uuid id PK
+        uuid user_id FK "References USERS"
         string title
-        text description
-        array media_links
-        string source
+        jsonb messages
+        datetime created_at
+    }
+
+    CULTURAL_CONTENT {
+        string id PK
+        string tribe
+        string category
+        text content
     }
     
-    CHAT_LOGS {
-        string log_id PK
-        string user_id FK "References users"
-        text query
-        text response
-        array referenced_content_ids FK "References cultural_content"
-        datetime timestamp
+    REPORTS {
+        string id PK
+        string user_id FK "Tracks reporter (Optional)"
+        string reason
+        text details
+        text message
+        string status
+        datetime created_at
     }
 ```

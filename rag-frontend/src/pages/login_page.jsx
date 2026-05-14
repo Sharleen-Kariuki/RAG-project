@@ -36,8 +36,8 @@ const LoginPage = () => {
       if (error) {
         setError(error.message);
       } else {
-        // Redirect to admin or dashboard on successful login
-        if (formData.email === 'sharleentester@gmail.com') {
+        // Dynamic redirection based on user role from database
+        if (data?.user?.role === 'admin') {
           navigate('/admin');
         } else {
           navigate('/dashboard');
@@ -73,14 +73,15 @@ const LoginPage = () => {
   };
 
   const handleBack = () => {
-    navigate(-1);
+    navigate('/');
   };
 
   const inputStyle = {
     background: 'rgba(255, 255, 255, 0.9)',
     border: '1px solid rgba(255, 255, 255, 0.3)',
     borderRadius: '0.75rem',
-    backdropFilter: 'blur(5px)'
+    backdropFilter: 'blur(5px)',
+    fontSize: '1.1rem' // Added larger font size
   };
 
   return (
@@ -203,7 +204,7 @@ const LoginPage = () => {
                             onChange={handleInputChange}
                             className="form-control"
                             placeholder="Enter your email"
-                            style={{...inputStyle, paddingLeft: '2.5rem', padding: '0.8rem 2.5rem 0.8rem 2.5rem'}}
+                            style={{...inputStyle, paddingLeft: '2.8rem', padding: '0.9rem 2.8rem'}}
                           />
                         </div>
                       </div>
@@ -233,7 +234,7 @@ const LoginPage = () => {
                             onChange={handleInputChange}
                             className="form-control"
                             placeholder="Enter your password"
-                            style={{...inputStyle, paddingLeft: '2.5rem', paddingRight: '2.5rem', padding: '0.8rem 2.5rem'}}
+                            style={{...inputStyle, paddingLeft: '2.8rem', paddingRight: '2.8rem', padding: '0.9rem 2.8rem'}}
                           />
                           <button
                             type="button"
@@ -247,33 +248,18 @@ const LoginPage = () => {
                               zIndex: 10
                             }}
                           >
-                            {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                            {showPassword ? <Eye size={18} /> : <EyeOff size={18} />}
                           </button>
                         </div>
                       </div>
 
-                      {/* Remember Me & Forgot Password */}
-                      <div className="d-flex justify-content-between align-items-center mb-4">
-                        <div className="form-check">
-                          <input
-                            className="form-check-input"
-                            type="checkbox"
-                            id="remember-me"
-                            name="remember-me"
-                            style={{
-                              background: 'rgba(255, 255, 255, 0.9)',
-                              border: '1px solid rgba(255, 255, 255, 0.3)'
-                            }}
-                          />
-                          <label className="form-check-label text-white small" htmlFor="remember-me">
-                            Remember me
-                          </label>
-                        </div>
+                      {/* Forgot Password */}
+                      <div className="d-flex justify-content-end align-items-center mb-4">
                         <Link
                           to="/forgot-password"
                           className="text-decoration-none fw-medium text-white small"
                         >
-                          Forgot password?
+                          Forgot password
                         </Link>
                       </div>
 
@@ -300,54 +286,7 @@ const LoginPage = () => {
                         )}
                       </button>
 
-                      {/* Divider */}
-                      <div className="position-relative mb-4">
-                        <hr style={{borderColor: 'rgba(255, 255, 255, 0.3)'}} />
-                        <span className="position-absolute top-50 start-50 translate-middle px-3 text-white-50 small"
-                              style={{
-                                background: 'rgba(255, 255, 255, 0.25)',
-                                borderRadius: '1rem',
-                                backdropFilter: 'blur(5px)'
-                              }}>
-                          Or continue with
-                        </span>
-                      </div>
 
-                      {/* Social Login */}
-                      <div className="row g-2 mb-4">
-                        <div className="col-6">
-                          <button
-                            type="button"
-                            onClick={handleGoogleSignIn}
-                            className="btn w-100 text-white fw-medium small"
-                            style={{
-                              background: 'rgba(255, 255, 255, 0.2)',
-                              border: '1px solid rgba(255, 255, 255, 0.3)',
-                              borderRadius: '0.5rem',
-                              backdropFilter: 'blur(5px)',
-                              padding: '0.6rem'
-                            }}
-                          >
-                            Google
-                          </button>
-                        </div>
-                        <div className="col-6">
-                          <button
-                            type="button"
-                            onClick={handleGithubSignIn}
-                            className="btn w-100 text-white fw-medium small"
-                            style={{
-                              background: 'rgba(255, 255, 255, 0.2)',
-                              border: '1px solid rgba(255, 255, 255, 0.3)',
-                              borderRadius: '0.5rem',
-                              backdropFilter: 'blur(5px)',
-                              padding: '0.6rem'
-                            }}
-                          >
-                            GitHub
-                          </button>
-                        </div>
-                      </div>
                     </form>
 
                     {/* Sign Up Link */}

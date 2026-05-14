@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import { Link, useNavigate } from "react-router-dom";
+import { jsPDF } from "jspdf";
 import { 
   Menu, X, Send, Flag, Copy, History, 
-  Bookmark, MessageSquare, AlertCircle, PlusCircle, User, Lock, ArrowLeft
+  Bookmark, MessageSquare, AlertCircle, PlusCircle, User, Lock, ArrowLeft,
+  Download, Edit, Check, Trash2
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { supabase } from "../lib/supabase";
@@ -21,6 +23,9 @@ function Chat() {
    const [reportReason, setReportReason] = useState("");
    const [reportDetails, setReportDetails] = useState("");
    const [selectedMessageIndex, setSelectedMessageIndex] = useState(null);
+   const [typingIndex, setTypingIndex] = useState(null); // Track which message is currently typing
+   const [editingChatId, setEditingChatId] = useState(null);
+   const [newTitle, setNewTitle] = useState("");
 
    // Auth & Storage state
    const [sessionExpired, setSessionExpired] = useState(false);
@@ -97,20 +102,39 @@ function Chat() {
 
       try {
          const res = await axios.post("http://127.0.0.1:8000/ask", { query: currentQuery });
-         const botMessage = { sender: "bot", text: res.data.summary };
-         const updatedMessages = [...newMessages, botMessage];
+         const fullText = res.data.summary;
          
+         // Start with an empty bot message
+         const botMessage = { sender: "bot", text: "" };
+         const updatedMessages = [...newMessages, botMessage];
          setMessages(updatedMessages);
+         setLoading(false);
+         setTypingIndex(updatedMessages.length - 1);
+
+         // Simulate typing effect
+         let currentText = "";
+         const words = fullText.split(" ");
+         for (let i = 0; i < words.length; i++) {
+            currentText += (i === 0 ? "" : " ") + words[i];
+            setMessages(prev => {
+               const copy = [...prev];
+               copy[copy.length - 1] = { ...copy[copy.length - 1], text: currentText };
+               return copy;
+            });
+            await new Promise(resolve => setTimeout(resolve, 30 + Math.random() * 40)); // Random delay for natural feel
+         }
+         
+         setTypingIndex(null);
 
          // Background Save to Supabase if Authenticated
          if (user) {
+            const finalMessages = [...newMessages, { sender: "bot", text: fullText }];
             if (!activeChatId) {
-               // Create a new record
                const title = currentQuery.length > 30 ? currentQuery.substring(0, 30) + '...' : currentQuery;
                const { data, error } = await supabase.from('chats').insert({
                   user_id: user.id,
                   title: title,
-                  messages: updatedMessages
+                  messages: finalMessages
                }).select();
                
                if (data && data.length > 0) {
@@ -118,19 +142,150 @@ function Chat() {
                   fetchHistory();
                }
             } else {
-               // Update existing record
-               await supabase.from('chats').update({ messages: updatedMessages }).eq('id', activeChatId);
-               fetchHistory(); // Refresh history invisibly
+               await supabase.from('chats').update({ messages: finalMessages }).eq('id', activeChatId);
+               fetchHistory();
             }
          }
-      } catch (e) {
-         setMessages([...newMessages, { sender: "bot", text: "⚠️ Error fetching response." }]);
-      } finally {
-         setLoading(false);
-      }
-   };
+       } catch (e) {
+          setMessages([...newMessages, { sender: "bot", text: "⚠️ Error fetching response." }]);
+          setLoading(false);
+       }
+    };
 
-   const submitReport = async () => {
+    const handleRename = async (chatId) => {
+       if (!newTitle.trim()) {
+          setEditingChatId(null);
+          return;
+       }
+       try {
+          const { error } = await supabase
+             .from('chats')
+             .update({ title: newTitle })
+             .eq('id', chatId);
+          
+          if (!error) {
+             setChatHistory(prev => prev.map(c => c.id === chatId ? { ...c, title: newTitle } : c));
+             setEditingChatId(null);
+          }
+       } catch (err) {
+          console.error("Error renaming chat:", err);
+       }
+    };
+
+    const handleDeleteChat = async (chatId) => {
+       if (!window.confirm("Are you sure you want to delete this conversation?")) return;
+       
+       try {
+          const { error } = await supabase
+             .from('chats')
+             .delete()
+             .eq('id', chatId);
+          
+          if (!error) {
+             setChatHistory(prev => prev.filter(c => c.id !== chatId));
+             if (activeChatId === chatId) {
+                setActiveChatId(null);
+                setMessages([]);
+             }
+          }
+       } catch (err) {
+          console.error("Error deleting chat:", err);
+       }
+    };
+
+    const downloadChat = () => {
+      if (messages.length === 0) return;
+      
+      const doc = new jsPDF();
+      const chatTitle = activeChatId 
+        ? chatHistory.find(c => c.id === activeChatId)?.title || "Conversation"
+        : "Capsule_Chat";
+
+      // Styles
+      const margin = 20;
+      let yPosition = 30;
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const maxLineWidth = pageWidth - (margin * 2);
+
+      // Header
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(22);
+      doc.setTextColor(249, 115, 22); // #f97316 Capsule Orange
+      doc.text("CAPSULE", margin, yPosition);
+      
+      yPosition += 10;
+      doc.setFontSize(14);
+      doc.setTextColor(100, 100, 100);
+      doc.text(`Chat Log: ${chatTitle}`, margin, yPosition);
+      
+      yPosition += 7;
+      doc.setFontSize(10);
+      doc.text(`Date: ${new Date().toLocaleString()}`, margin, yPosition);
+      
+      yPosition += 15;
+      doc.setDrawColor(200, 200, 200);
+      doc.line(margin, yPosition, pageWidth - margin, yPosition);
+      yPosition += 15;
+
+      // Messages
+      messages.forEach((msg) => {
+        const isUser = msg.sender === "user";
+        
+        // Check for page break
+        if (yPosition > 270) {
+          doc.addPage();
+          yPosition = 20;
+        }
+
+        // Sender Label
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(11);
+        doc.setTextColor(isUser ? 220 : 50, isUser ? 38 : 50, isUser ? 38 : 50); // Red for user, dark for bot
+        doc.text(isUser ? "YOU:" : "CAPSULE:", margin, yPosition);
+        yPosition += 6;
+
+        // Message Content
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(11);
+        doc.setTextColor(0, 0, 0);
+        
+        const splitText = doc.splitTextToSize(msg.text, maxLineWidth);
+        
+        // Check for page break before printing lines
+        if (yPosition + (splitText.length * 6) > 280) {
+          doc.addPage();
+          yPosition = 20;
+        }
+
+        doc.text(splitText, margin, yPosition);
+        yPosition += (splitText.length * 7) + 10; // Extra spacing between messages
+      });
+
+      // Footer
+      doc.setFontSize(8);
+      doc.setTextColor(150, 150, 150);
+      doc.text("Generated by Capsule — Your Cultural Heritage Companion", margin, 285);
+
+      const fileName = `${chatTitle.replace(/\s+/g, '_')}_${new Date().toISOString().split('T')[0]}.pdf`;
+      doc.save(fileName);
+
+      // Log the download for admin reporting
+      if (user) {
+        supabase.from('download_logs').insert({
+          user_id: user.id,
+          user_email: user.email || 'unknown@user.com',
+          chat_title: chatTitle,
+          file_name: fileName
+        }).then(({ error }) => {
+          if (error) {
+            console.error("Error logging download:", error);
+            alert(`Download tracked failed: ${error.message}. (Admin: Check if the download_logs table exists and RLS policies allow inserts)`);
+          }
+        });
+      }
+    };
+
+    const submitReport = async () => {
       try {
          const messageContent = selectedMessageIndex !== null && messages[selectedMessageIndex] ? messages[selectedMessageIndex].text : "";
          await axios.post("http://localhost:8000/api/reports", {
@@ -169,16 +324,28 @@ function Chat() {
             </div>
          )}
          
-         <div className="position-absolute" style={{ top: '20px', right: '20px', zIndex: 1100 }}>
-           {!user ? (
-             <button onClick={() => navigate(-1)} className="btn btn-outline-light rounded-pill px-4 backdrop-blur shadow-sm d-flex align-items-center gap-2" style={{ background: 'rgba(0,0,0,0.3)' }}>
-               <ArrowLeft size={16} /> Back
-             </button>
-           ) : (
-             <Link to="/dashboard" className="btn btn-outline-light rounded-pill px-4 backdrop-blur shadow-sm d-flex align-items-center gap-2" style={{ background: 'rgba(0,0,0,0.3)' }}>
-               <User size={16} /> Dashboard
-             </Link>
-           )}
+         <div className="position-absolute d-flex gap-2" style={{ top: '20px', right: '20px', zIndex: 1100 }}>
+            {user && (
+              <div className="d-flex gap-2 me-2">
+                <button 
+                  onClick={downloadChat}
+                  className="btn btn-outline-light rounded-pill px-3 backdrop-blur shadow-sm d-flex align-items-center gap-2" 
+                  style={{ background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.2)' }}
+                  title="Download Chat PDF"
+                  disabled={messages.length === 0}
+                >
+                  <Download size={16} /> <span className="small d-none d-sm-inline">Save PDF</span>
+                </button>
+              </div>
+            )}
+            
+            <button 
+              onClick={() => navigate(-1)} 
+              className="btn btn-outline-light rounded-pill px-4 backdrop-blur shadow-sm d-flex align-items-center gap-2" 
+              style={{ background: 'rgba(0,0,0,0.3)' }}
+            >
+              <ArrowLeft size={16} /> Back
+            </button>
          </div>
 
          {/* SIDEBAR */}
@@ -197,7 +364,7 @@ function Chat() {
          >
             <div className="p-4" style={{ width: '300px' }}>
                <div className="d-flex justify-content-between align-items-center mb-4">
-                  <h5 className="mb-0 fw-bold">Culture AI</h5>
+                  <h5 className="mb-0 fw-bold">Capsule</h5>
                   <button className="btn btn-link text-white p-0" onClick={() => setSidebarOpen(false)}>
                      <X size={24} />
                   </button>
@@ -222,20 +389,55 @@ function Chat() {
                ) : chatHistory.length === 0 ? (
                  <p className="small text-white-50 fst-italic">No past conversations.</p>
                ) : (
-                 chatHistory.map((chat) => (
-                   <button 
-                     key={chat.id} 
-                     onClick={() => loadChat(chat)}
-                     className={`btn btn-link text-decoration-none w-100 text-start mb-2 px-3 py-2 rounded-3 text-truncate d-block ${activeChatId === chat.id ? 'text-white' : 'text-white-50'}`}
-                     style={{ 
-                       background: activeChatId === chat.id ? 'rgba(255,255,255,0.15)' : 'none',
-                       fontSize: '0.9rem'
-                      }}
-                   >
-                     <MessageSquare size={14} className="me-2" />
-                     {chat.title}
-                   </button>
-                 ))
+                  chatHistory.map((chat) => (
+                    <div key={chat.id} className="position-relative group mb-2">
+                      {editingChatId === chat.id ? (
+                        <div className="d-flex gap-1 px-1">
+                          <input 
+                            type="text" 
+                            className="form-control form-control-sm bg-dark text-white border-secondary rounded-3"
+                            value={newTitle}
+                            onChange={(e) => setNewTitle(e.target.value)}
+                            onKeyDown={(e) => e.key === "Enter" && handleRename(chat.id)}
+                            autoFocus
+                          />
+                          <button className="btn btn-sm btn-success p-1 rounded-3" onClick={() => handleRename(chat.id)}>
+                            <Check size={14} />
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="d-flex align-items-center">
+                          <button 
+                            onClick={() => loadChat(chat)}
+                            className={`btn btn-link text-decoration-none flex-grow-1 text-start px-3 py-2 rounded-3 text-truncate d-block ${activeChatId === chat.id ? 'text-white bg-white bg-opacity-10' : 'text-white-50'}`}
+                            style={{ fontSize: '0.9rem' }}
+                          >
+                            <MessageSquare size={14} className="me-2" />
+                            {chat.title}
+                          </button>
+                          <button 
+                            className="btn btn-link text-white-50 p-1 opacity-0 group-hover-opacity-100 transition-opacity"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setEditingChatId(chat.id);
+                              setNewTitle(chat.title);
+                            }}
+                          >
+                            <Edit size={14} />
+                          </button>
+                          <button 
+                            className="btn btn-link text-danger p-1 opacity-0 group-hover-opacity-100 transition-opacity"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeleteChat(chat.id);
+                            }}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))
                )}
             </div>
          </div>
@@ -248,7 +450,7 @@ function Chat() {
                   {messages.length === 0 && (
                      <div className="text-center mt-5 opacity-75">
                         <MessageSquare size={64} className="mb-4 text-warning" />
-                        <h2 className="fw-bold">Welcome to Culture AI</h2>
+                        <h2 className="fw-bold">Welcome to Capsule</h2>
                         <p className="lead opacity-75">Ask about tribal traditions, folklore, or history.</p>
                         {!user && <p className="badge bg-danger rounded-pill px-3 py-2">Guest Trial: {guestPromptsLeft} Prompts Remaining</p>}
                      </div>
@@ -264,6 +466,9 @@ function Chat() {
                                   border: msg.sender === "bot" ? '1px solid rgba(255,255,255,0.2)' : 'none'
                                 }}>
                               {msg.text}
+                              {typingIndex === i && (
+                                 <span className="ms-1 border-end border-2 border-white animate-pulse" style={{ animation: 'pulse 0.8s infinite' }}>&nbsp;</span>
+                              )}
                            </div>
                            {msg.sender === "bot" && (
                               <div className="mt-2 d-flex gap-3 opacity-50 px-2">
@@ -275,7 +480,16 @@ function Chat() {
                         </div>
                      </div>
                   ))}
-                  {loading && <div className="text-white-50 small fst-italic mt-2">AI is consulting the ancestors...</div>}
+                  {loading && (
+                    <div className="d-flex align-items-center gap-2 text-white-50 small fst-italic mt-2">
+                      <span className="d-flex gap-1">
+                        <span className="dot-pulse"></span>
+                        <span className="dot-pulse" style={{ animationDelay: '0.2s' }}></span>
+                        <span className="dot-pulse" style={{ animationDelay: '0.4s' }}></span>
+                      </span>
+                      capsule thinking...
+                    </div>
+                  )}
                </div>
             </div>
 
@@ -297,7 +511,7 @@ function Chat() {
                     <div className="input-group p-1 shadow-lg" style={{ background: 'rgba(30, 30, 30, 0.6)', borderRadius: '2rem', border: '1px solid rgba(255,255,255,0.1)' }}>
                        <input 
                           type="text" 
-                          className="form-control border-0 px-4 bg-transparent text-white shadow-none" 
+                          className="form-control chat-input border-0 px-4 bg-transparent text-white shadow-none" 
                           placeholder={user ? "Ask anything..." : "Ask anything (Guest limited)..."}
                           value={query}
                           onChange={(e) => setQuery(e.target.value)}

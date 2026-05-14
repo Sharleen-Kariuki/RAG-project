@@ -1,22 +1,12 @@
 {
   "tribes": [
-    "Kikuyu",
-    "Luo",
-    "Kalenjin",
-    "Kamba",
-    "Maasai",
-    "Luhya",
-    "Mijikenda",
-    "Meru"
+    "Kikuyu"
   ],
   "categories": [
     "creation_story",
     "greetings",
     "initiation_rites",
     "naming_ceremonies",
-    "proverbs",
-    "traditional_medicine",
-    "folklore",
-    "death"
+    "marriage"
   ]
 }

@@ -1,1 +1,11 @@
-[]
+[
+  {
+    "id": "70dc6741-1082-456d-92fe-e18e83780030",
+    "user_id": "b13a2c88-af71-4c94-9e22-ae6e8b071ea1",
+    "reason": "inaccurate",
+    "details": "WHATS THISS",
+    "message": "Sorry, we have reached our AI token limits for now. Please try again later.",
+    "status": "resolved",
+    "created_at": "2026-05-14T11:09:18.356360"
+  }
+]

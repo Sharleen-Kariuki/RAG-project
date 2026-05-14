@@ -7,6 +7,10 @@ import SignupPage from './pages/Signup_page';
 import AdminPage from './pages/admin_page';
 import DashboardPage from './pages/Dashboard_page';
 import ProfilePage from './pages/Profile_page';
+import ForgotPasswordPage from './pages/Forgot_password_page';
+import UpdatePasswordPage from './pages/Update_password_page';
+import TermsPage from './pages/Terms_page';
+import OnboardingPage from './pages/Onboarding_page';
 import { AuthProvider, useAuth } from './context/AuthContext'; 
 
 // Master security middleware component
@@ -70,6 +74,10 @@ function App() {
           <Route path="/" element={<Home />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/update-password" element={<UpdatePasswordPage />} />
+          <Route path="/terms" element={<TermsPage />} />
+          <Route path="/onboarding" element={<OnboardingPage />} />
           
           {/* Fully Authorized Secure Endpoints */}
           <Route path="/chat" element={<Chat />} />
